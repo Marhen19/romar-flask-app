@@ -86,8 +86,10 @@ def api_login():
             (username,),
         ).fetchone()
 
-    if not row or not check_password_hash(row["password_hash"], password):
-        return jsonify({"ok": False, "message": "Username atau password salah."}), 401
+    if not row:
+        return jsonify({"ok": False, "message": "Invalid username"}), 401
+    if not check_password_hash(row["password_hash"], password):
+        return jsonify({"ok": False, "message": "Incorrect password"}), 401
 
     return jsonify({"ok": True, "username": row["username"], "role": row["role"]})
 

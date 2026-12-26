@@ -20,7 +20,7 @@
       --warn: #d97706;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
     }
 
@@ -319,548 +319,547 @@
       </div>
     </section>
   </div>
-</body>
- <script>
-  const STORAGE_KEY = "romar_login_demo_v1";
-  let currentUser = null;
 
-  function defaultState() {
-    return {
-      users: [
-        { username: "admin", role: "admin" },
-        { username: "editor", role: "editor" },
-        { username: "user1", role: "user" }
-      ],
-      records: [
-        {
-          id: 1,
-          judul: "Catatan Awal",
-          isi: "Data contoh di dalam sistem",
-          updated_by: "admin",
-          updated_at: new Date().toLocaleString("id-ID")
+  <script>
+    const STORAGE_KEY = "romar_login_demo_v1";
+    let currentUser = null;
+
+    function defaultState() {
+      return {
+        users: [
+          { username: "admin", role: "admin" },
+          { username: "editor", role: "editor" },
+          { username: "user1", role: "user" }
+        ],
+        records: [
+          {
+            id: 1,
+            judul: "Catatan Awal",
+            isi: "Data contoh di dalam sistem",
+            updated_by: "admin",
+            updated_at: new Date().toLocaleString("id-ID")
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const init = defaultState();
+          saveState(init);
+          return init;
         }
-      ]
-    };
-  }
-
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          users: Array.isArray(parsed?.users) ? parsed.users : defaultState().users,
+          records: Array.isArray(parsed?.records) ? parsed.records : defaultState().records
+        };
+      } catch {
         const init = defaultState();
         saveState(init);
         return init;
       }
-      const parsed = JSON.parse(raw);
-      return {
-        users: Array.isArray(parsed?.users) ? parsed.users : defaultState().users,
-        records: Array.isArray(parsed?.records) ? parsed.records : defaultState().records
-      };
-    } catch {
-      const init = defaultState();
-      saveState(init);
-      return init;
-    }
-  }
-
-  function saveState(state) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }
-
-  function setAlert(elId, type, message) {
-    const el = document.getElementById(elId);
-    if (!el) return;
-    el.className = "alert " + type;
-    el.textContent = message;
-  }
-
-  function getActiveUser() {
-    if (currentUser && currentUser.username) return currentUser;
-    try {
-      const saved = sessionStorage.getItem("romar_active_user");
-      if (saved) {
-        currentUser = JSON.parse(saved);
-        return currentUser;
-      }
-    } catch {}
-    return null;
-  }
-
-  function setActiveUser(user) {
-    currentUser = user;
-    try {
-      if (user) {
-        sessionStorage.setItem("romar_active_user", JSON.stringify(user));
-      } else {
-        sessionStorage.removeItem("romar_active_user");
-      }
-    } catch {}
-  }
-
-  function applyDashboardSession(user) {
-    document.getElementById("loginView")?.classList.add("hidden");
-    document.getElementById("dashboardView")?.classList.remove("hidden");
-    const sessionEl = document.getElementById("sessionInfo");
-    if (sessionEl) sessionEl.textContent = `${user.username} (${user.role})`;
-  }
-
-  async function handleLogin(event) {
-    if (event) event.preventDefault();
-
-    const username = (document.getElementById("loginUser")?.value || "").trim().toLowerCase();
-    const password = document.getElementById("loginPass")?.value || "";
-    const alertBox = document.getElementById("loginAlert");
-
-    if (!username || !password) {
-      if (alertBox) alertBox.textContent = "Username dan password wajib diisi.";
-      return;
     }
 
-    try {
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ username, password })
-      });
-      const data = await res.json().catch(() => ({}));
+    function saveState(state) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
 
-      if (!res.ok || data.ok === false) {
-        if (alertBox) alertBox.textContent = data.message || "Login gagal.";
+    function setAlert(elId, type, message) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.className = "alert " + type;
+      el.textContent = message;
+    }
+
+    function getActiveUser() {
+      if (currentUser && currentUser.username) return currentUser;
+      try {
+        const saved = sessionStorage.getItem("romar_active_user");
+        if (saved) {
+          currentUser = JSON.parse(saved);
+          return currentUser;
+        }
+      } catch {}
+      return null;
+    }
+
+    function setActiveUser(user) {
+      currentUser = user;
+      try {
+        if (user) {
+          sessionStorage.setItem("romar_active_user", JSON.stringify(user));
+        } else {
+          sessionStorage.removeItem("romar_active_user");
+        }
+      } catch {}
+    }
+
+    function applyDashboardSession(user) {
+      document.getElementById("loginView")?.classList.add("hidden");
+      document.getElementById("dashboardView")?.classList.remove("hidden");
+      const sessionEl = document.getElementById("sessionInfo");
+      if (sessionEl) sessionEl.textContent = `${user.username} (${user.role})`;
+    }
+
+    async function handleLogin(event) {
+      if (event) event.preventDefault();
+
+      const username = (document.getElementById("loginUser")?.value || "").trim().toLowerCase();
+      const password = document.getElementById("loginPass")?.value || "";
+
+      if (!username || !password) {
+        setAlert("loginAlert", "err", "Username dan password wajib diisi.");
         return;
       }
 
-      if (alertBox) alertBox.textContent = "";
-      const userObj = {
-        username: data.username || username,
-        role: data.role || "user"
-      };
-      setActiveUser(userObj);
-      applyDashboardSession(userObj);
-      await showTab("tabData");
-    } catch {
-      if (alertBox) alertBox.textContent = "Gagal terhubung ke server Romar.py.";
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || data.ok === false) {
+          setAlert("loginAlert", "err", data.message || "Login gagal.");
+          return;
+        }
+
+        setAlert("loginAlert", "", "");
+        const userObj = {
+          username: data.username || username,
+          role: data.role || "user"
+        };
+        setActiveUser(userObj);
+        applyDashboardSession(userObj);
+        await showTab("tabData");
+      } catch {
+        setAlert("loginAlert", "err", "Gagal terhubung ke server Romar.py.");
+      }
     }
-  }
 
-  function logout() {
-    setActiveUser(null);
-    const passEl = document.getElementById("loginPass");
-    if (passEl) passEl.value = "";
-    document.getElementById("dashboardView")?.classList.add("hidden");
-    document.getElementById("loginView")?.classList.remove("hidden");
-  }
-
-  function resetDemoData() {
-    saveState(defaultState());
-    setAlert("loginAlert", "ok", "Data demo berhasil direset.");
-  }
-
-  async function showTab(tabId) {
-    for (const id of ["tabData", "tabPassword", "tabProfile", "tabReport"]) {
-      const el = document.getElementById(id);
-      if (el) el.classList.toggle("hidden", id !== tabId);
+    function logout() {
+      setActiveUser(null);
+      const passEl = document.getElementById("loginPass");
+      if (passEl) passEl.value = "";
+      document.getElementById("dashboardView")?.classList.add("hidden");
+      document.getElementById("loginView")?.classList.remove("hidden");
     }
-    if (tabId === "tabData") await renderRecords();
-    if (tabId === "tabReport") await openReport();
-  }
 
-  async function renderRecords() {
-    const user = getActiveUser();
-    const tbody = document.getElementById("recordsBody");
-    if (!tbody) return;
-    tbody.innerHTML = "";
-    if (!user) return;
+    function resetDemoData() {
+      saveState(defaultState());
+      setAlert("loginAlert", "ok", "Data demo berhasil direset.");
+    }
 
-    let records = [];
-    try {
-      const res = await fetch("/api/records", { credentials: "same-origin" });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && Array.isArray(data.records)) {
-        records = data.records;
-      } else {
+    async function showTab(tabId) {
+      for (const id of ["tabData", "tabPassword", "tabProfile", "tabReport"]) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", id !== tabId);
+      }
+      if (tabId === "tabData") await renderRecords();
+      if (tabId === "tabReport") await openReport();
+    }
+
+    async function renderRecords() {
+      const user = getActiveUser();
+      const tbody = document.getElementById("recordsBody");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+      if (!user) return;
+
+      let records = [];
+      try {
+        const res = await fetch("/api/records", { credentials: "same-origin" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && Array.isArray(data.records)) {
+          records = data.records;
+        } else {
+          records = loadState().records;
+        }
+      } catch {
         records = loadState().records;
       }
-    } catch {
-      records = loadState().records;
-    }
 
-    const canEdit = user.role === "admin" || user.role === "editor";
-    const canDelete = user.role === "admin";
+      const canEdit = user.role === "admin" || user.role === "editor";
+      const canDelete = user.role === "admin";
 
-    for (const r of records) {
-      const id = Number(r.id);
-      const title = r.judul ?? r.title ?? "";
-      const content = r.isi ?? r.content ?? "";
-      const updatedBy = r.updated_by ?? r.updatedBy ?? "-";
-      const updatedAt = r.updated_at ?? r.updatedAt ?? "-";
+      for (const r of records) {
+        const id = Number(r.id);
+        const title = r.judul ?? r.title ?? "";
+        const content = r.isi ?? r.content ?? "";
+        const updatedBy = r.updated_by ?? r.updatedBy ?? "-";
+        const updatedAt = r.updated_at ?? r.updatedAt ?? "-";
 
-      const tr = document.createElement("tr");
-      const editBtn = canEdit
-        ? `<button type="button" class="secondary" onclick="editRecord(${id})">Ubah</button>`
-        : `<span class="muted">No edit</span>`;
-      const delBtn = canDelete
-        ? `<button type="button" class="danger" onclick="deleteRecord(${id})">Hapus</button>`
-        : "";
+        const tr = document.createElement("tr");
+        const editBtn = canEdit
+          ? `<button type="button" class="secondary" onclick="editRecord(${id})">Ubah</button>`
+          : `<span class="muted">No edit</span>`;
+        const delBtn = canDelete
+          ? `<button type="button" class="danger" onclick="deleteRecord(${id})">Hapus</button>`
+          : "";
 
-      tr.innerHTML = `
-        <td>${escapeHtml(id)}</td>
-        <td>${escapeHtml(title)}</td>
-        <td>${escapeHtml(content)}</td>
-        <td>${escapeHtml(updatedBy)}<br><span class="muted">${escapeHtml(updatedAt)}</span></td>
-        <td>${editBtn} ${delBtn}</td>
-      `;
-      tbody.appendChild(tr);
-    }
-  }
-
-  async function addRecord() {
-    const user = getActiveUser();
-    if (!user) return;
-
-    const titleEl = document.getElementById("recTitle");
-    const contentEl = document.getElementById("recContent");
-    const judul = (titleEl?.value || "").trim();
-    const isi = (contentEl?.value || "").trim();
-
-    if (!judul || !isi) {
-      setAlert("dashAlert", "err", "Judul dan isi data wajib diisi.");
-      return;
-    }
-
-    try {
-      const res = await fetch("/api/records", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ judul, isi, updated_by: user.username })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.ok === false) {
-        setAlert("dashAlert", "err", data.message || "Gagal menambah data.");
-        return;
+        tr.innerHTML = `
+          <td>${escapeHtml(id)}</td>
+          <td>${escapeHtml(title)}</td>
+          <td>${escapeHtml(content)}</td>
+          <td>${escapeHtml(updatedBy)}<br><span class="muted">${escapeHtml(updatedAt)}</span></td>
+          <td>${editBtn} ${delBtn}</td>
+        `;
+        tbody.appendChild(tr);
       }
-      if (titleEl) titleEl.value = "";
-      if (contentEl) contentEl.value = "";
-      setAlert("dashAlert", "ok", data.message || "Data berhasil ditambahkan.");
-      await renderRecords();
-    } catch {
-      const state = loadState();
-      const nextId = state.records.length ? Math.max(...state.records.map((x) => Number(x.id) || 0)) + 1 : 1;
-      state.records.push({
-        id: nextId,
-        judul,
-        isi,
-        updated_by: user.username,
-        updated_at: new Date().toLocaleString("id-ID")
-      });
-      saveState(state);
-      if (titleEl) titleEl.value = "";
-      if (contentEl) contentEl.value = "";
-      setAlert("dashAlert", "ok", "Data tersimpan secara lokal (server tidak terjangkau).");
-      await renderRecords();
-    }
-  }
-
-  async function editRecord(id) {
-    const user = getActiveUser();
-    if (!user || (user.role !== "admin" && user.role !== "editor")) {
-      setAlert("dashAlert", "err", "Anda tidak berhak mengubah data.");
-      return;
     }
 
-    const judul = prompt("Judul baru:");
-    if (judul === null) return;
-    const isi = prompt("Isi baru:");
-    if (isi === null) return;
+    async function addRecord() {
+      const user = getActiveUser();
+      if (!user) return;
 
-    const cleanJudul = judul.trim();
-    const cleanIsi = isi.trim();
-    if (!cleanJudul || !cleanIsi) {
-      setAlert("dashAlert", "err", "Judul dan isi baru tidak boleh kosong.");
-      return;
-    }
+      const titleEl = document.getElementById("recTitle");
+      const contentEl = document.getElementById("recContent");
+      const judul = (titleEl?.value || "").trim();
+      const isi = (contentEl?.value || "").trim();
 
-    try {
-      const res = await fetch(`/api/records/${Number(id)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          judul: cleanJudul,
-          isi: cleanIsi,
-          updated_by: user.username,
-          actor_role: user.role
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.ok === false) {
-        setAlert("dashAlert", "err", data.message || "Gagal mengubah data.");
-        return;
-      }
-      setAlert("dashAlert", "ok", data.message || "Data berhasil diubah.");
-      await renderRecords();
-    } catch {
-      setAlert("dashAlert", "err", "Gagal menghubungi server saat mengubah data.");
-    }
-  }
-
-  async function deleteRecord(id) {
-    const user = getActiveUser();
-    if (!user || user.role !== "admin") {
-      setAlert("dashAlert", "err", "Hanya admin yang bisa menghapus data.");
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/records/${Number(id)}?actor_role=${encodeURIComponent(user.role)}`, {
-        method: "DELETE",
-        credentials: "same-origin"
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.ok === false) {
-        setAlert("dashAlert", "err", data.message || "Gagal menghapus data.");
-        return;
-      }
-      setAlert("dashAlert", "ok", data.message || "Data berhasil dihapus.");
-      await renderRecords();
-    } catch {
-      setAlert("dashAlert", "err", "Gagal menghubungi server saat menghapus data.");
-    }
-  }
-
-  async function submitChangePassword(event) {
-    if (event) event.preventDefault();
-    const user = getActiveUser();
-    if (!user) return;
-
-    const oldEl = document.getElementById("oldPassword") || document.getElementById("oldPass");
-    const newEl = document.getElementById("newPassword") || document.getElementById("newPass");
-    const confirmEl = document.getElementById("confirmPassword");
-
-    const oldPassword = oldEl?.value || "";
-    const newPassword = newEl?.value || "";
-    const confirmPassword = confirmEl ? confirmEl.value : newPassword;
-
-    if (newPassword.length < 6) {
-      setAlert("dashAlert", "err", "Password baru minimal 6 karakter.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setAlert("dashAlert", "err", "Konfirmasi password baru tidak sama.");
-      return;
-    }
-
-    try {
-      const res = await fetch("/api/change-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          username: user.username,
-          old_password: oldPassword,
-          new_password: newPassword
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.ok === false) {
-        setAlert("dashAlert", "err", data.message || `Gagal ganti password (HTTP ${res.status}).`);
+      if (!judul || !isi) {
+        setAlert("dashAlert", "err", "Judul dan isi data wajib diisi.");
         return;
       }
 
-      if (oldEl) oldEl.value = "";
-      if (newEl) newEl.value = "";
-      if (confirmEl) confirmEl.value = "";
-      setAlert("dashAlert", "ok", data.message || "Password berhasil diganti.");
-    } catch {
-      setAlert("dashAlert", "err", "Gagal menghubungi server saat ganti password.");
-    }
-  }
-
-  async function submitCreateUser(event) {
-    if (event) event.preventDefault();
-    const user = getActiveUser();
-    if (!user) return;
-
-    const username = (document.getElementById("newUsername")?.value || document.getElementById("newUser")?.value || "")
-      .trim()
-      .toLowerCase();
-    const password = document.getElementById("newUserPassword")?.value || document.getElementById("newUserPass")?.value || "";
-    const role = document.getElementById("newUserRole")?.value || document.getElementById("newRole")?.value || "user";
-
-    if (username.length < 3 || password.length < 6) {
-      setAlert("dashAlert", "err", "Username min. 3 karakter dan password min. 6 karakter.");
-      return;
-    }
-
-    try {
-      const res = await fetch("/api/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          actor_role: user.role,
-          username,
-          password,
-          role
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.ok === false) {
-        setAlert("dashAlert", "err", data.message || `Gagal membuat profil (HTTP ${res.status}).`);
-        return;
-      }
-
-      if (event?.target?.reset) event.target.reset();
-      setAlert("dashAlert", "ok", data.message || `Profil '${username}' (${role}) berhasil dibuat.`);
-    } catch {
-      setAlert("dashAlert", "err", "Gagal menghubungi server saat membuat profil.");
-    }
-  }
-
-  function normalizeRecords(rows) {
-    if (!Array.isArray(rows)) return [];
-    return rows.map((r, idx) => ({
-      id: r.id ?? idx + 1,
-      title: r.judul ?? r.title ?? "",
-      content: r.isi ?? r.content ?? "",
-      updatedBy: r.updated_by ?? r.updatedBy ?? "-",
-      updatedAt: r.updated_at ?? r.updatedAt ?? "-"
-    }));
-  }
-
-  async function fetchReportPayload() {
-    const user = getActiveUser();
-    const state = loadState();
-    const now = new Date().toLocaleString("id-ID");
-
-    try {
-      const res = await fetch("/api/reports", { credentials: "same-origin" });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data && typeof data === "object") {
-          const users = Array.isArray(data.users)
-            ? data.users.map((u) => ({ username: u.username ?? "", role: u.role ?? "user" }))
-            : state.users.map((u) => ({ username: u.username, role: u.role }));
-          const records = Array.isArray(data.records)
-            ? normalizeRecords(data.records)
-            : normalizeRecords(state.records);
-          return {
-            generatedAt: data.generated_at || now,
-            operator: data.operator || `${user?.username || "-"} (${user?.role || "-"})`,
-            users,
-            records
-          };
+      try {
+        const res = await fetch("/api/records", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ judul, isi, updated_by: user.username })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          setAlert("dashAlert", "err", data.message || "Gagal menambah data.");
+          return;
         }
+        if (titleEl) titleEl.value = "";
+        if (contentEl) contentEl.value = "";
+        setAlert("dashAlert", "ok", data.message || "Data berhasil ditambahkan.");
+        await renderRecords();
+      } catch {
+        const state = loadState();
+        const nextId = state.records.length ? Math.max(...state.records.map((x) => Number(x.id) || 0)) + 1 : 1;
+        state.records.push({
+          id: nextId,
+          judul,
+          isi,
+          updated_by: user.username,
+          updated_at: new Date().toLocaleString("id-ID")
+        });
+        saveState(state);
+        if (titleEl) titleEl.value = "";
+        if (contentEl) contentEl.value = "";
+        setAlert("dashAlert", "ok", "Data tersimpan secara lokal (server tidak terjangkau).");
+        await renderRecords();
       }
-    } catch {}
-
-    return {
-      generatedAt: now,
-      operator: `${user?.username || "-"} (${user?.role || "-"})`,
-      users: state.users.map((u) => ({ username: u.username, role: u.role })),
-      records: normalizeRecords(state.records)
-    };
-  }
-
-  function formatReportPreview(payload) {
-    const lines = [
-      "=== LAPORAN SISTEM LOGIN (ROMAR UI) ===",
-      `Waktu Cetak : ${payload.generatedAt}`,
-      `Operator    : ${payload.operator}`,
-      `Total User  : ${payload.users.length}`,
-      `Total Data  : ${payload.records.length}`,
-      "",
-      "--- DAFTAR PENGGUNA ---",
-      ...(payload.users.length
-        ? payload.users.map((u, i) => `${i + 1}. ${u.username} | role: ${u.role}`)
-        : ["- (Kosong)"]),
-      "",
-      "--- DATA / CATATAN ---",
-      ...(payload.records.length
-        ? payload.records.map(
-            (r) => `#${r.id} | ${r.title} | ${r.content} | oleh ${r.updatedBy} (${r.updatedAt})`
-          )
-        : ["- (Kosong)"])
-    ];
-    return lines.join("\n");
-  }
-
-  function csvCell(value) {
-    const s = String(value ?? "").replaceAll('"', '""');
-    return `"${s}"`;
-  }
-
-  function buildReportCsv(payload) {
-    const rows = [
-      ["Tipe", "ID / No", "Nama / Judul", "Role / Isi", "Operator / Terakhir Diubah", "Waktu"],
-      ...payload.users.map((u, idx) => [
-        "USER",
-        idx + 1,
-        u.username,
-        u.role,
-        payload.operator,
-        payload.generatedAt
-      ]),
-      ...payload.records.map((r) => [
-        "RECORD",
-        r.id,
-        r.title,
-        r.content,
-        r.updatedBy || "",
-        r.updatedAt || ""
-      ])
-    ];
-    return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
-  }
-
-  async function openReport() {
-    const out = document.getElementById("reportOutput") || document.getElementById("reportPreview");
-    if (!out) return;
-    out.textContent = "Memuat laporan...";
-    const payload = await fetchReportPayload();
-    out.textContent = formatReportPreview(payload);
-  }
-
-  async function downloadReportCsv() {
-    const payload = await fetchReportPayload();
-    const csv = "\uFEFF" + buildReportCsv(payload);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `laporan_romar_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-
-    setAlert("dashAlert", "ok", "Laporan CSV berhasil diunduh.");
-  }
-
-  const changePassword = submitChangePassword;
-  const createProfile = submitCreateUser;
-  const generateReport = openReport;
-  const downloadReport = downloadReportCsv;
-
-  function escapeHtml(str) {
-    return String(str ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;");
-  }
-
-  window.addEventListener("DOMContentLoaded", () => {
-    const active = getActiveUser();
-    if (active) {
-      applyDashboardSession(active);
-      showTab("tabData");
     }
-  });
-</script>
+
+    async function editRecord(id) {
+      const user = getActiveUser();
+      if (!user || (user.role !== "admin" && user.role !== "editor")) {
+        setAlert("dashAlert", "err", "Anda tidak berhak mengubah data.");
+        return;
+      }
+
+      const judul = prompt("Judul baru:");
+      if (judul === null) return;
+      const isi = prompt("Isi baru:");
+      if (isi === null) return;
+
+      const cleanJudul = judul.trim();
+      const cleanIsi = isi.trim();
+      if (!cleanJudul || !cleanIsi) {
+        setAlert("dashAlert", "err", "Judul dan isi baru tidak boleh kosong.");
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/records/${Number(id)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            judul: cleanJudul,
+            isi: cleanIsi,
+            updated_by: user.username,
+            actor_role: user.role
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          setAlert("dashAlert", "err", data.message || "Gagal mengubah data.");
+          return;
+        }
+        setAlert("dashAlert", "ok", data.message || "Data berhasil diubah.");
+        await renderRecords();
+      } catch {
+        setAlert("dashAlert", "err", "Gagal menghubungi server saat mengubah data.");
+      }
+    }
+
+    async function deleteRecord(id) {
+      const user = getActiveUser();
+      if (!user || user.role !== "admin") {
+        setAlert("dashAlert", "err", "Hanya admin yang bisa menghapus data.");
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/records/${Number(id)}?actor_role=${encodeURIComponent(user.role)}`, {
+          method: "DELETE",
+          credentials: "same-origin"
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          setAlert("dashAlert", "err", data.message || "Gagal menghapus data.");
+          return;
+        }
+        setAlert("dashAlert", "ok", data.message || "Data berhasil dihapus.");
+        await renderRecords();
+      } catch {
+        setAlert("dashAlert", "err", "Gagal menghubungi server saat menghapus data.");
+      }
+    }
+
+    async function submitChangePassword(event) {
+      if (event) event.preventDefault();
+      const user = getActiveUser();
+      if (!user) return;
+
+      const oldEl = document.getElementById("oldPassword") || document.getElementById("oldPass");
+      const newEl = document.getElementById("newPassword") || document.getElementById("newPass");
+      const confirmEl = document.getElementById("confirmPassword");
+
+      const oldPassword = oldEl?.value || "";
+      const newPassword = newEl?.value || "";
+      const confirmPassword = confirmEl ? confirmEl.value : newPassword;
+
+      if (newPassword.length < 6) {
+        setAlert("dashAlert", "err", "Password baru minimal 6 karakter.");
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setAlert("dashAlert", "err", "Konfirmasi password baru tidak sama.");
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/change-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            username: user.username,
+            old_password: oldPassword,
+            new_password: newPassword
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          setAlert("dashAlert", "err", data.message || `Gagal ganti password (HTTP ${res.status}).`);
+          return;
+        }
+
+        if (oldEl) oldEl.value = "";
+        if (newEl) newEl.value = "";
+        if (confirmEl) confirmEl.value = "";
+        setAlert("dashAlert", "ok", data.message || "Password berhasil diganti.");
+      } catch {
+        setAlert("dashAlert", "err", "Gagal menghubungi server saat ganti password.");
+      }
+    }
+
+    async function submitCreateUser(event) {
+      if (event) event.preventDefault();
+      const user = getActiveUser();
+      if (!user) return;
+
+      const username = (document.getElementById("newUsername")?.value || document.getElementById("newUser")?.value || "")
+        .trim()
+        .toLowerCase();
+      const password = document.getElementById("newUserPassword")?.value || document.getElementById("newUserPass")?.value || "";
+      const role = document.getElementById("newUserRole")?.value || document.getElementById("newRole")?.value || "user";
+
+      if (username.length < 3 || password.length < 6) {
+        setAlert("dashAlert", "err", "Username min. 3 karakter dan password min. 6 karakter.");
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            actor_role: user.role,
+            username,
+            password,
+            role
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          setAlert("dashAlert", "err", data.message || `Gagal membuat profil (HTTP ${res.status}).`);
+          return;
+        }
+
+        if (event?.target?.reset) event.target.reset();
+        setAlert("dashAlert", "ok", data.message || `Profil '${username}' (${role}) berhasil dibuat.`);
+      } catch {
+        setAlert("dashAlert", "err", "Gagal menghubungi server saat membuat profil.");
+      }
+    }
+
+    function normalizeRecords(rows) {
+      if (!Array.isArray(rows)) return [];
+      return rows.map((r, idx) => ({
+        id: r.id ?? idx + 1,
+        title: r.judul ?? r.title ?? "",
+        content: r.isi ?? r.content ?? "",
+        updatedBy: r.updated_by ?? r.updatedBy ?? "-",
+        updatedAt: r.updated_at ?? r.updatedAt ?? "-"
+      }));
+    }
+
+    async function fetchReportPayload() {
+      const user = getActiveUser();
+      const state = loadState();
+      const now = new Date().toLocaleString("id-ID");
+
+      try {
+        const res = await fetch("/api/reports", { credentials: "same-origin" });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data && typeof data === "object") {
+            const users = Array.isArray(data.users)
+              ? data.users.map((u) => ({ username: u.username ?? "", role: u.role ?? "user" }))
+              : state.users.map((u) => ({ username: u.username, role: u.role }));
+            const records = Array.isArray(data.records)
+              ? normalizeRecords(data.records)
+              : normalizeRecords(state.records);
+            return {
+              generatedAt: data.generated_at || now,
+              operator: data.operator || `${user?.username || "-"} (${user?.role || "-"})`,
+              users,
+              records
+            };
+          }
+        }
+      } catch {}
+
+      return {
+        generatedAt: now,
+        operator: `${user?.username || "-"} (${user?.role || "-"})`,
+        users: state.users.map((u) => ({ username: u.username, role: u.role })),
+        records: normalizeRecords(state.records)
+      };
+    }
+
+    function formatReportPreview(payload) {
+      const lines = [
+        "=== LAPORAN SISTEM LOGIN (ROMAR UI) ===",
+        `Waktu Cetak : ${payload.generatedAt}`,
+        `Operator    : ${payload.operator}`,
+        `Total User  : ${payload.users.length}`,
+        `Total Data  : ${payload.records.length}`,
+        "",
+        "--- DAFTAR PENGGUNA ---",
+        ...(payload.users.length
+          ? payload.users.map((u, i) => `${i + 1}. ${u.username} | role: ${u.role}`)
+          : ["- (Kosong)"]),
+        "",
+        "--- DATA / CATATAN ---",
+        ...(payload.records.length
+          ? payload.records.map(
+              (r) => `#${r.id} | ${r.title} | ${r.content} | oleh ${r.updatedBy} (${r.updatedAt})`
+            )
+          : ["- (Kosong)"])
+      ];
+      return lines.join("\n");
+    }
+
+    function csvCell(value) {
+      const s = String(value ?? "").replaceAll('"', '""');
+      return `"${s}"`;
+    }
+
+    function buildReportCsv(payload) {
+      const rows = [
+        ["Tipe", "ID / No", "Nama / Judul", "Role / Isi", "Operator / Terakhir Diubah", "Waktu"],
+        ...payload.users.map((u, idx) => [
+          "USER",
+          idx + 1,
+          u.username,
+          u.role,
+          payload.operator,
+          payload.generatedAt
+        ]),
+        ...payload.records.map((r) => [
+          "RECORD",
+          r.id,
+          r.title,
+          r.content,
+          r.updatedBy || "",
+          r.updatedAt || ""
+        ])
+      ];
+      return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    }
+
+    async function openReport() {
+      const out = document.getElementById("reportOutput") || document.getElementById("reportPreview");
+      if (!out) return;
+      out.textContent = "Memuat laporan...";
+      const payload = await fetchReportPayload();
+      out.textContent = formatReportPreview(payload);
+    }
+
+    async function downloadReportCsv() {
+      const payload = await fetchReportPayload();
+      const csv = "\uFEFF" + buildReportCsv(payload);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `laporan_romar_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      setAlert("dashAlert", "ok", "Laporan CSV berhasil diunduh.");
+    }
+
+    const changePassword = submitChangePassword;
+    const createProfile = submitCreateUser;
+    const generateReport = openReport;
+    const downloadReport = downloadReportCsv;
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const active = getActiveUser();
+      if (active) {
+        applyDashboardSession(active);
+        showTab("tabData");
+      }
+    });
+  </script>
 </body>
 
 </html>
