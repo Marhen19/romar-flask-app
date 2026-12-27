@@ -93,7 +93,6 @@ def api_login():
 
     return jsonify({"ok": True, "username": row["username"], "role": row["role"]})
 
-
 @app.post("/api/change-password")
 def api_change_password():
     data = request.get_json(silent=True) or {}
